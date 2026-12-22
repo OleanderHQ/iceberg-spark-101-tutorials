@@ -4,8 +4,8 @@ set -euo pipefail
 
 SCRIPT_NAME="$(basename "$0")"
 SPARK_SUBMIT_BIN="${SPARK_SUBMIT_BIN:-spark-submit}"
-ICEBERG_SPARK_RUNTIME_PACKAGE="org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.10.1"
-ICEBERG_AWS_BUNDLE_PACKAGE="org.apache.iceberg:iceberg-aws-bundle:1.10.1"
+ICEBERG_SPARK_RUNTIME_PACKAGE="org.apache.iceberg:iceberg-spark-runtime-4.1_2.13:1.12.0"
+ICEBERG_AWS_BUNDLE_PACKAGE="org.apache.iceberg:iceberg-aws-bundle:1.12.0"
 OLEANDER_ICEBERG_REST_URI="https://iceberg.oleander.dev/catalog"
 S3TABLES_REST_URI_TEMPLATE='https://s3tables.{region}.amazonaws.com/iceberg'
 ICEBERG_EXTENSION="org.apache.iceberg.spark.extensions.IcebergSparkSessionExtensions"
@@ -35,7 +35,7 @@ append_unique_package() {
   local existing
 
   [[ -n "$package" ]] || return 0
-  for existing in "${packages[@]}"; do
+  for existing in ${packages[@]+"${packages[@]}"}; do
     [[ "$existing" == "$package" ]] && return 0
   done
   packages+=("$package")
@@ -46,7 +46,7 @@ append_unique_extension() {
   local existing
 
   [[ -n "$extension" ]] || return 0
-  for existing in "${extensions[@]}"; do
+  for existing in ${extensions[@]+"${extensions[@]}"}; do
     [[ "$existing" == "$extension" ]] && return 0
   done
   extensions+=("$extension")
@@ -284,11 +284,11 @@ for catalog in catalogs:
     if not isinstance(catalog, dict):
         fail("oleander catalogs list --json returned a non-object catalog entry")
 
-    name = required(catalog, "name", "catalog entry")
-    catalog_type = str(catalog.get("type", "")).lower()
-    properties = catalog.get("properties") or {}
+    name = required(catalog, "catalog", "catalog entry")
+    properties = run_json(["oleander", "catalogs", "inspect", name, "--json"])
     if not isinstance(properties, dict):
-        fail(f"catalog {name} properties must be an object")
+        fail(f"oleander catalogs inspect {name} --json returned an unexpected shape")
+    catalog_type = str(properties.get("type", "")).lower()
 
     credentials = run_json(["oleander", "catalogs", "credentials", name, "--json"])
     if not isinstance(credentials, dict):
@@ -342,4 +342,4 @@ wrapper_args=(
   --conf "spark.sql.extensions=${extensions_csv}"
 )
 
-exec "$SPARK_SUBMIT_BIN" "${wrapper_args[@]}" "${catalog_args[@]}" "${user_args[@]}"
+exec "$SPARK_SUBMIT_BIN" "${wrapper_args[@]}" ${catalog_args[@]+"${catalog_args[@]}"} ${user_args[@]+"${user_args[@]}"}
